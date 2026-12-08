@@ -13,16 +13,17 @@ This repo is part of my DATA 485 capstone at Bellevue College (Fall 2026). It co
 | | Finding |
 |---|---|
 | 🎯 **Churn is rare** | 715 of 8,000 customers churned (**8.9%**). A model that predicts "no churn" for everyone is 91% accurate and useless, so I evaluated models on ROC-AUC, PR-AUC, precision and recall rather than accuracy. |
-| 🛒 **New, low-value customers churn most** | Customers with only **1 order churn at 29.8%**, compared with about 6% for customers with 6 or more orders. Customers who spent **under $100 churn at 24.0%**, compared with 6–9% for everyone else. |
+| 🛒 **New, low-spend customers churn most** | Customers with only **1 order churn at 29.8%**, compared with about 6% for customers with 6 or more orders. Customers who spent **under $100 churn at 24.0%**, compared with 6–9% for everyone else. |
 | 👥 **One segment is the clear retention target** | K-Means found a low-spend group (2,384 customers, about $234 spent and 5 orders on average) that churns at **14.0%**. That is roughly **double** the other three segments (6.1–8.1%). |
-| 💳 **Membership tier barely matters** | Platinum members spend almost 2× more than Free members ($2,601 vs $1,393), but churn rates are similar (7.1–9.9%). Tier is only weakly significant (p = 0.011), and only Silver differs from Free. |
+| 🔁 **Purchase frequency is the dimension that matters** | Of the four project dimensions, only purchase frequency strongly separates churners. **Low-frequency customers (1–5 orders) churn at 16.4%**, vs 6.1–6.8% for every other group (p < 0.001). |
+| 💳 **Tier, channel and order value barely matter** | Platinum members spend almost 2× more than Free members ($2,601 vs $1,393), but churn rates across tiers are similar (7.1–9.9%, p = 0.011). Acquisition channel (8.1–9.9%, p = 0.68) and average order value (8.6–9.4%, p = 0.80) show no significant difference. |
 | 📈 **Best model: a simple Logistic Regression** | After backward elimination it uses 4 features. Its **test ROC-AUC is 0.669** and its **PR-AUC is 0.193, about 2.2× better than random (0.089)**. It beat tuned Random Forest (0.624) and XGBoost (0.650). |
 
 ## Business recommendation
 
 1. **Focus retention on the first few orders.** A "second-order" incentive (a discount or free shipping after the first purchase) targets the customers whose churn rate is up to 5× higher.
 2. **Use the model as a ranking tool, not a yes/no answer.** At the tuned threshold, it flags 173 of 1,600 test customers and catches 44 real churners. That is 25% precision vs the 9% base rate, so outreach is about 2.8× more efficient than contacting customers at random.
-3. **Don't rely on membership tier for churn targeting.** Tier predicts spend, not loyalty.
+3. **Target by purchase frequency, not by tier, channel or order value.** Low-frequency customers churn at 15–17% at *every* order-value level, while tier, channel and order value barely move the churn rate.
 
 ---
 
@@ -31,17 +32,27 @@ This repo is part of my DATA 485 capstone at Bellevue College (Fall 2026). It co
 - **Source:** Kaggle, *E-Commerce Customer Behavior & Sales 2020-2026*. The data is **synthetic**, which turned out to matter (see Limitations).
 - `customers.csv`: 8,000 customers, 20 columns, with a pre-labeled binary `churned` target
 - `orders.csv`: 25,000 orders, Jan 2020 to Mar 2026
+
 The CSVs are not included in this repo. Download them from Kaggle. The notebook builds the cleaned modeling table itself.
 
 ## Approach
 
 **Preparation**
-- Applied a log1p transform and StandardScaler to the skewed money and count fields. Total spend skewness went from **6.15 to -0.28**.
+- Applied a log1p transform to the skewed money and count fields (total spend skewness went from **6.15 to -0.28**). Standard scaling is done inside each model pipeline so the test set never leaks into it.
 - One-hot encoded acquisition channel and ordinal encoded membership tier.
 - Dropped `days_since_last_purchase` (**target leakage**: customers inactive for more than 183 days churn at 44% vs 7%, so it largely restates the label). Left `reviews_given` (r = 0.82 with total orders) and `age` (no signal) out of the core factors, but tested them later in feature selection.
 
 **Churn by dimension**
-- Compared churn across the project's four dimensions (membership tier, acquisition channel, purchase frequency, value tier), using a chi-square test and a one-factor logistic regression for each.
+- Compared churn across the project's four dimensions, using a chi-square test and a one-factor logistic regression for each.
+
+| Dimension | Churn range across groups | Gap | p-value |
+|---|---|---|---|
+| Purchase frequency (order-count quartiles) | 6.1% – 16.4% | **10.3 pts** | < 0.001 |
+| Membership tier | 7.1% – 9.9% | 2.8 pts | 0.011 |
+| Acquisition channel | 8.1% – 9.9% | 1.8 pts | 0.68 |
+| Customer value tier (AOV quartiles) | 8.6% – 9.4% | 0.8 pts | 0.80 |
+
+<img src="images/churn_frequency_x_value.png" width="60%" />
 
 **Segmentation**
 - K-Means on six standardized behavioral features, with K chosen using the elbow and silhouette methods (K = 4, silhouette 0.185).
@@ -59,9 +70,9 @@ The CSVs are not included in this repo. Download them from Kaggle. The notebook 
 
 | Feature | Coefficient | Direction |
 |---|---|---|
-| total_orders (log) | +2.07 | ↑ churn |
-| total_spend_usd (log) | −3.06 | ↓ churn |
-| avg_order_value_usd (log) | +1.74 | ↑ churn |
+| total_orders (log) | +2.31 | ↑ churn |
+| total_spend_usd (log) | −2.42 | ↓ churn |
+| avg_order_value_usd (log) | +2.45 | ↑ churn |
 | Acquired via Organic Search | −0.21 | ↓ churn |
 
 Orders, spend and AOV are tied together (spend ≈ orders × AOV), so their coefficients should be read as a group. **Customers who spend more overall churn less**, and organic-search customers are slightly more loyal.
@@ -114,13 +125,11 @@ The notebook runs from top to bottom in 11 sections:
 
 **Run it:** open the notebook in Google Colab, choose **Runtime → Run all**, and upload `customers.csv` and `orders.csv` from Kaggle when prompted. To run locally, use `pip install -r requirements.txt` and put both CSVs next to the notebook.
 
-## Team & my role
+## My role
 
-This was a team capstone with **Ariunzaya Tumurbaatar** (Acquisition Channel dimension, business recommendations) and **Jonah Duffy** (data preparation, Purchase Frequency and Customer Value Tier dimensions).
+This project started as a three-person team capstone. **My role:** Business Data Analyst and lead for the Membership Tier dimension. I chose the dataset, served as the team's contact with the professor, wrote the segmentation methodology, and built the modeling, feature selection and validation work.
 
-**My role (Nathalin Chhay):** Business Data Analyst and lead for the Membership Tier dimension. I chose the dataset, served as the team's contact with the professor, wrote the segmentation methodology, and built the modeling, feature selection and validation work.
-
-**About the code in this repo:** I wrote all of it. For the parts my teammates led in the original project (data cleaning and the other three dimensions), I wrote my own versions so the project can be reproduced end to end from the raw data.
+<sub>All code in this repo is my own. For the parts my teammates led in the original project, I wrote my own versions so the project runs end to end from the raw data.</sub>
 
 ---
 
