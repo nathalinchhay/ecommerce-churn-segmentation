@@ -116,9 +116,12 @@ The notebook runs from top to bottom in 11 sections:
 
 ## Team & my role
 
-This project started as a three-person team capstone. My role: Business Data Analyst and lead for the Membership Tier dimension. I chose the dataset, served as the team's contact with the professor, wrote the segmentation methodology, and built the modeling, feature selection and validation work.
+This was a team capstone with **Ariunzaya Tumurbaatar** (Acquisition Channel dimension, business recommendations) and **Jonah Duffy** (data preparation, Purchase Frequency and Customer Value Tier dimensions).
 
-<sub>All code in this repo is my own. For the parts my teammates led in the original project, I wrote my own versions so the project runs end to end from the raw data.</sub>
+**My role (Nathalin Chhay):** Business Data Analyst and lead for the Membership Tier dimension. I chose the dataset, served as the team's contact with the professor, wrote the segmentation methodology, and built the modeling, feature selection and validation work.
+
+**About the code in this repo:** I wrote all of it. For the parts my teammates led in the original project (data cleaning and the other three dimensions), I wrote my own versions so the project can be reproduced end to end from the raw data.
+
 ---
 
 📫 [GitHub](https://github.com/nathalinchhay)
